@@ -5,6 +5,7 @@ import OrderEditor from "./order-editor";
 import DownloadEditor from "./download-editor";
 import { uploadProductImage } from "../../lib/product-image-upload";
 import { scrollAdminEditorIntoView } from "../../lib/admin-scroll.mjs";
+import { ADMIN_SECTION_GROUPS, adminSectionHash, getAdminSection, resolveAdminSection } from "../../lib/admin-sections.mjs";
 import { deleteAdminBlogPost, fetchAdminBlogPosts, saveAdminBlogPost } from "../../lib/blog-api";
 import { slugifyBlogTitle } from "../../lib/blog.mjs";
 import { defaultStoreProfile } from "../../lib/store-profile.mjs";
@@ -111,8 +112,35 @@ export default function AdminPage() {
   const [blogLoading, setBlogLoading] = useState(false);
   const [blogSaving, setBlogSaving] = useState(false);
   const [blogError, setBlogError] = useState("");
-  const productEditorRef = useRef(null);
+  const [activeSection, setActiveSection] = useState("ringkasan");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const blogEditorRef = useRef(null);
+
+  useEffect(() => {
+    const syncSection = () => setActiveSection(resolveAdminSection(window.location.hash));
+    syncSection();
+    window.addEventListener("popstate", syncSection);
+    window.addEventListener("hashchange", syncSection);
+    return () => {
+      window.removeEventListener("popstate", syncSection);
+      window.removeEventListener("hashchange", syncSection);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const closeOnEscape = (event) => { if (event.key === "Escape") setSidebarOpen(false); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [sidebarOpen]);
+
+  const goToSection = (id) => {
+    const hash = adminSectionHash(id);
+    setActiveSection(resolveAdminSection(id));
+    setSidebarOpen(false);
+    if (window.location.hash !== hash) window.history.pushState(null, "", hash);
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  };
 
   useEffect(() => {
     getAdminUser().then(setAdminUser).catch((error) => setNotice(error.message)).finally(() => setAuthReady(true));
@@ -261,16 +289,14 @@ export default function AdminPage() {
     if (uploading) return;
     setEditingId(product.id);
     setForm({ ...product, specs: product.specs || [] });
-    scrollAdminEditorIntoView(productEditorRef.current, {
-      prefersReducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    });
+    goToSection("produk-editor");
   };
 
   const startNew = () => {
     if (uploading) return;
     setEditingId(null);
     setForm({ ...emptyProduct, id: `app-${Date.now()}` });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    goToSection("produk-editor");
   };
 
   const saveProduct = async (event) => {
@@ -305,6 +331,7 @@ export default function AdminPage() {
     setEditingId(null);
     setForm(emptyProduct);
     setPage(1);
+    goToSection("produk");
   };
 
   const removeProduct = async (id) => {
@@ -422,27 +449,59 @@ export default function AdminPage() {
     return <main className="admin-login-page"><div className="admin-login-glow admin-login-glow-one" /><div className="admin-login-glow admin-login-glow-two" /><form className="admin-login-card" onSubmit={login}><div className="admin-login-brand"><span className="admin-login-logo"><img src="/untukFaviconfix.png" alt="Aplikasi.id" /></span><div><strong>Aplikasi.id</strong><small>CONTROL ROOM</small></div></div><div className="admin-login-heading"><p className="admin-eyebrow">RUANG ADMIN</p><h1>Selamat datang kembali</h1><p>Kelola katalog software Anda dengan aman dan praktis.</p></div><div className="admin-login-fields"><label>Email<input type="email" value={loginForm.login} onChange={(event) => setLoginForm({ ...loginForm, login: event.target.value })} autoComplete="username" placeholder="Masukkan email admin" required /></label><label>Password<input type="password" value={loginForm.password} onChange={(event) => setLoginForm({ ...loginForm, password: event.target.value })} autoComplete="current-password" placeholder="Masukkan password" required /></label></div><div className="admin-login-status"><span /> Login dengan Supabase Auth</div><button className="admin-login-submit" type="submit">Masuk ke Dashboard <span>→</span></button>{notice && <small className="admin-login-error">{notice}</small>}<a className="admin-login-back" href="/">← Kembali ke toko utama</a></form></main>;
   }
 
+  const currentSection = getAdminSection(activeSection);
+  const panel = (id) => ({ className: "admin-panel", hidden: activeSection !== id });
+  const publishedPosts = blogPosts.filter((post) => post.published).length;
+  const quickActions = [
+    { label: "Tambah produk baru", hint: "Buat entri katalog", onClick: startNew },
+    { label: "Lihat semua produk", hint: `${productList.length} produk di katalog`, onClick: () => goToSection("produk") },
+    { label: "Tulis artikel blog", hint: `${publishedPosts} terbit · ${blogPosts.length - publishedPosts} draf`, onClick: () => { startNewBlogPost(); goToSection("blog"); } },
+    { label: "Atur link unduhan", hint: "Pemetaan item Lynk ke Google Drive", onClick: () => goToSection("unduhan") },
+    { label: "Ubah hero homepage", hint: "Judul, deskripsi, dan tombol", onClick: () => goToSection("homepage") },
+    { label: "Profil & footer toko", hint: "Kontak, kebijakan, dan copyright", onClick: () => goToSection("profil") }
+  ];
+
   return (
-    <main className="admin-page">
-      <header className="admin-header">
-        <div>
-          <a className="admin-back" href="/">← Kembali ke toko</a>
-          <p className="admin-eyebrow">APLIKASI.ID CONTROL ROOM</p>
-          <h1>Dashboard Produk</h1>
-          <p className="admin-subtitle">Kelola katalog, gambar, harga, dan tujuan tombol beli tanpa mengubah kode toko.</p>
+    <div className={`admin-shell${sidebarOpen ? " is-sidebar-open" : ""}`}>
+      <aside className="admin-sidebar" id="admin-sidebar" aria-label="Navigasi dashboard">
+        <div className="admin-sidebar-brand"><span className="admin-login-logo"><img src="/untukFaviconfix.png" alt="" /></span><div><strong>Aplikasi.id</strong><small>CONTROL ROOM</small></div></div>
+        <nav className="admin-sidebar-nav">
+          {ADMIN_SECTION_GROUPS.map((group) => <div className="admin-sidebar-group" key={group.label}>
+            <p>{group.label}</p>
+            {group.sections.map((section) => <button type="button" key={section.id} className={activeSection === section.id ? "is-active" : ""} aria-current={activeSection === section.id ? "page" : undefined} onClick={() => section.id === "produk-editor" && !editingId && !form.id ? startNew() : goToSection(section.id)}><span aria-hidden="true">{section.icon}</span>{section.id === "produk-editor" && editingId ? "Edit Produk" : section.label}</button>)}
+          </div>)}
+        </nav>
+        <div className="admin-sidebar-footer">
+          <span className="admin-user-badge">{adminUser.login} · {adminUser.role}</span>
+          <a className="admin-ghost" href="/" target="_blank" rel="noreferrer">Lihat Toko ↗</a>
+          <button className="admin-ghost" type="button" onClick={logout}>Keluar</button>
         </div>
-          <div className="admin-header-actions"><span className="admin-user-badge">{adminUser.login} · {adminUser.role}</span><button className="admin-ghost" type="button" onClick={scrollToBlogEditor}>Kelola Blog</button><button className="admin-primary" type="button" onClick={startNew}>+ Produk Baru</button><button className="admin-ghost" type="button" onClick={logout}>Keluar</button></div>
-      </header>
+      </aside>
+      <button className="admin-sidebar-backdrop" type="button" aria-label="Tutup menu" tabIndex={sidebarOpen ? 0 : -1} onClick={() => setSidebarOpen(false)} />
 
-      <section className="admin-stats" aria-label="Ringkasan katalog">
-        <div><strong>{productList.length}</strong><span>Total produk</span></div>
-        <div><strong>{productList.filter((product) => product.catalogImageUrl).length}</strong><span>Dengan katalog</span></div>
-        <div><strong>{productList.filter((product) => product.buyUrl).length}</strong><span>URL beli aktif</span></div>
-      </section>
+      <main className="admin-page">
+        <header className="admin-topbar">
+          <button className="admin-menu-toggle" type="button" aria-controls="admin-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)}><span aria-hidden="true">☰</span> Menu</button>
+          <div className="admin-topbar-title"><p className="admin-eyebrow">APLIKASI.ID CONTROL ROOM</p><h1>{currentSection.id === "produk-editor" && editingId ? "Edit Produk" : currentSection.label}</h1></div>
+          <div className="admin-header-actions"><button className="admin-primary" type="button" onClick={startNew}>+ Produk Baru</button></div>
+        </header>
 
-      <DownloadEditor />
+      <div {...panel("ringkasan")}>
+        <section className="admin-stats" aria-label="Ringkasan katalog">
+          <div><strong>{productList.length}</strong><span>Total produk</span></div>
+          <div><strong>{productList.filter((product) => product.catalogImageUrl).length}</strong><span>Dengan katalog</span></div>
+          <div><strong>{productList.filter((product) => product.buyUrl).length}</strong><span>URL beli aktif</span></div>
+          <div><strong>{blogPosts.length}</strong><span>Artikel blog</span></div>
+        </section>
+        <section className="admin-editor">
+          <div className="admin-section-heading"><div><p className="admin-eyebrow">AKSES CEPAT</p><h2>Mau mengelola apa hari ini?</h2></div></div>
+          <div className="admin-quick-grid">{quickActions.map((action) => <button type="button" key={action.label} onClick={action.onClick}><strong>{action.label}</strong><small>{action.hint}</small></button>)}</div>
+        </section>
+      </div>
 
-      <section className="admin-editor admin-hero-editor">
+      <div {...panel("unduhan")}><DownloadEditor /></div>
+
+      <div {...panel("homepage")}><section className="admin-editor admin-hero-editor">
         <div className="admin-section-heading"><div><p className="admin-eyebrow">HOMEPAGE EDITOR</p><h2>Hero section</h2></div><span className="admin-editor-note">Perubahan tampil di bagian paling atas toko</span></div>
         <form className="admin-form" onSubmit={saveHero}>
           <label>Jumlah aplikasi (otomatis)<input value={`${productList.length.toLocaleString("id-ID")} Software Aktif`} readOnly /><small>Mengikuti total produk di katalog.</small></label>
@@ -460,8 +519,9 @@ export default function AdminPage() {
           <div className="admin-form-actions"><button className="admin-primary" type="submit">Simpan Hero Homepage</button><button className="admin-ghost" type="button" onClick={() => setHeroSettings(defaultHeroSettings)}>Kembalikan Default</button></div>
         </form>
       </section>
+      </div>
 
-      <section className="admin-editor">
+      <div {...panel("akun")}><section className="admin-editor">
         <div className="admin-section-heading"><div><p className="admin-eyebrow">FITUR TOKO</p><h2>Visibilitas Akun Saya</h2></div><span className="admin-editor-note">Aktifkan lagi kapan saja dari sini</span></div>
         <form className="admin-form" onSubmit={saveAccountFeature}>
           <label className="admin-wide admin-feature-toggle" style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 10 }}><input type="checkbox" style={{ width: "auto", margin: 0 }} checked={accountEnabled} onChange={(event) => setAccountEnabled(event.target.checked)} /><span>Tampilkan fitur Akun Saya di toko dan pusat bantuan</span></label>
@@ -469,8 +529,9 @@ export default function AdminPage() {
           <div className="admin-form-actions"><button className="admin-primary" type="submit">Simpan Pengaturan Fitur</button></div>
         </form>
       </section>
+      </div>
 
-      <section className="admin-editor admin-footer-editor">
+      <div {...panel("profil")}><section className="admin-editor admin-footer-editor">
         <div className="admin-section-heading"><div><p className="admin-eyebrow">IDENTITAS TOKO</p><h2>Profil, kontak, dan footer</h2></div><span className="admin-editor-note">Tampil di footer, Tentang, Kontak, dan Garansi</span></div>
         <form className="admin-form" onSubmit={saveFooter}>
           <label>Nama brand<input value={footerSettings.brand} onChange={(event) => updateFooter("brand", event.target.value)} /></label>
@@ -487,9 +548,10 @@ export default function AdminPage() {
           <div className="admin-form-actions"><button className="admin-primary" type="submit">Simpan Footer</button><button className="admin-ghost" type="button" onClick={() => setFooterSettings(defaultFooterSettings)}>Kembalikan Default</button></div>
         </form>
       </section>
+      </div>
 
-      <section className="admin-editor" ref={productEditorRef}>
-        <div className="admin-section-heading"><div><p className="admin-eyebrow">{editingId ? "EDIT PRODUK" : "TAMBAH PRODUK"}</p><h2>{editingId ? "Perbarui detail produk" : "Buat produk baru"}</h2></div>{editingId && <button className="admin-ghost" type="button" disabled={uploading} onClick={() => { setEditingId(null); setForm(emptyProduct); }}>Batal edit</button>}</div>
+      <div {...panel("produk-editor")}><section className="admin-editor">
+        <div className="admin-section-heading"><div><p className="admin-eyebrow">{editingId ? "EDIT PRODUK" : "TAMBAH PRODUK"}</p><h2>{editingId ? "Perbarui detail produk" : "Buat produk baru"}</h2></div>{editingId && <button className="admin-ghost" type="button" disabled={uploading} onClick={() => { setEditingId(null); setForm(emptyProduct); goToSection("produk"); }}>Batal edit</button>}</div>
         <form className="admin-form" onSubmit={saveProduct}>
           <label>ID produk<input value={form.id} onChange={(event) => updateField("id", event.target.value)} placeholder="app-produk-baru" readOnly={Boolean(editingId)} required />{editingId && <small>ID produk membentuk URL halaman dan tidak dapat diubah setelah dibuat.</small>}</label>
           <label>Nama produk<input value={form.title} onChange={(event) => updateField("title", event.target.value)} placeholder="Nama software atau game" required /></label>
@@ -516,16 +578,18 @@ export default function AdminPage() {
           <div className="admin-form-actions"><button className="admin-primary" type="submit" disabled={uploading}>{uploading ? "Mengupload gambar..." : editingId ? "Simpan Perubahan" : "Tambah Produk"}</button><button className="admin-ghost" type="button" onClick={resetProducts}>Muat Ulang dari Supabase</button></div>
         </form>
       </section>
+      </div>
 
-      <section className="admin-list-section">
+      <div {...panel("produk")}><section className="admin-list-section">
         <div className="admin-section-heading"><div><p className="admin-eyebrow">KATALOG</p><h2>Semua produk</h2></div><label className="admin-search"><span>⌕</span><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Cari produk..." /></label></div>
         <div className="admin-order-toolbar"><p>Atur posisi aplikasi di seluruh katalog, termasuk antarhalaman.</p><button className="admin-primary" type="button" disabled={productList.length < 2} onClick={() => setOrdering(true)}>↕ Atur Urutan</button></div>
         <div className="admin-product-grid">{visibleProducts.map((product) => <article className="admin-product-row" key={product.id}><div className="admin-product-image"><img src={product.catalogImageUrl || product.imageUrl} alt="" loading="lazy" /></div><div className="admin-product-info"><strong>{product.title}</strong><span>{product.category} · {formatRp(product.price)}</span><small>Urutan {productList.findIndex((item) => item.id === product.id) + 1} · {product.buyUrl ? "URL beli aktif" : "Masuk keranjang"}</small></div><div className="admin-row-actions"><button className="admin-ghost" type="button" onClick={() => editProduct(product)}>Edit</button><button className="admin-danger" type="button" onClick={() => removeProduct(product.id)}>Hapus</button></div></article>)}</div>
         {visibleProducts.length === 0 && <div className="admin-empty">Produk tidak ditemukan.</div>}
         <div className="admin-pagination"><span>Menampilkan {visibleProducts.length} dari {filteredProducts.length} produk</span><div><button className="admin-ghost" type="button" disabled={page === 1} onClick={() => setPage((current) => current - 1)}>← Sebelumnya</button><strong>Halaman {page} / {pageCount}</strong><button className="admin-ghost" type="button" disabled={page === pageCount} onClick={() => setPage((current) => current + 1)}>Berikutnya →</button></div></div>
       </section>
+      </div>
 
-      <section className="admin-editor admin-blog-editor" ref={blogEditorRef}>
+      <div {...panel("blog")}><section className="admin-editor admin-blog-editor" ref={blogEditorRef}>
         <div className="admin-section-heading"><div><p className="admin-eyebrow">SEO &amp; KONTEN</p><h2>{editingBlogSlug ? "Edit artikel blog" : "Kelola Blog"}</h2></div><div className="admin-blog-heading-actions"><a className="admin-ghost" href="/blog" target="_blank" rel="noreferrer">Lihat Blog ↗</a><button className="admin-primary" type="button" disabled={blogSaving} onClick={startNewBlogPost}>+ Artikel Baru</button></div></div>
         <p className="admin-blog-intro">Tulis panduan orisinal yang membantu pembaca. Artikel terbit tampil di <strong>/blog</strong> dan sitemap; draf hanya terlihat di dashboard. Isi artikel mendukung Markdown, seperti <code>## Subjudul</code>, daftar, tautan, dan tabel.</p>
         {blogError && <p className="admin-blog-error" role="alert">{blogError}</p>}
@@ -553,8 +617,10 @@ export default function AdminPage() {
           {!blogLoading && !blogError && blogPosts.length === 0 && <p className="admin-blog-muted">Belum ada artikel. Tulis artikel pertama di form di atas.</p>}
         </div>
       </section>
+      </div>
       {ordering && <OrderEditor products={productList} onClose={() => setOrdering(false)} onSaved={(ordered) => { persist(ordered, "Urutan berhasil disimpan dan katalog diperbarui."); setForm((current) => { const updated = ordered.find((item) => item.id === current.id); return updated ? { ...current, sortOrder: updated.sortOrder } : current; }); setOrdering(false); setPage(1); }} />}
       {notice && <div className="admin-toast">✓ {notice}</div>}
-    </main>
+      </main>
+    </div>
   );
 }

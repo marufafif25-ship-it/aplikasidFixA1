@@ -26,6 +26,15 @@ Form login menerima role `admin` dan `owner`; akun Supabase Auth saja belum cuku
 
 Browser menyimpan cache dengan key `aplikasiid_products`, `aplikasiid_hero`, dan `aplikasiid_footer`. Ini bukan database production. Produk tetap dibaca dari Supabase pada pemuatan halaman; urutan lama dari localStorage hanya dipakai jika seluruh data remote belum memiliki `sortOrder`. Hero/footer lokal dapat terlihat lebih dulu sambil pengaturan remote dimuat. JSON localStorage hero/footer dibaca tanpa `try/catch`; jika dashboard gagal pada browser tertentu setelah data lokal rusak, periksa tiga key tersebut sebelum mengubah database.
 
+### Navigasi sidebar (26 November 2026)
+
+Setelah login, dashboard memakai layout ala WordPress: sidebar navy di kiri (`.admin-sidebar`) dan satu bagian aktif di kanan, sehingga admin tidak perlu scroll panjang. Daftar menu ada di `lib/admin-sections.mjs` (`ADMIN_SECTION_GROUPS`): Ringkasan, Semua Produk, Tambah/Edit Produk, Blog, Link Unduhan, Hero Homepage, Profil & Footer, dan Fitur Akun Saya.
+
+- Bagian aktif disimpan di hash URL (`/adminn#blog`, `/adminn#produk`, dst.) memakai `history.pushState`; refresh dan tombol Back/Forward tetap di bagian yang sama. Hash tak dikenal kembali ke `#ringkasan`.
+- Semua bagian tetap ter-render dan hanya disembunyikan dengan atribut `hidden`, jadi isian form yang belum disimpan tidak hilang saat pindah menu, dan `DownloadEditor` hanya memuat data sekali.
+- Tombol **Edit** produk pindah ke bagian Tambah/Edit Produk; simpan atau **Batal edit** kembali ke Semua Produk. Menu Tambah/Edit Produk membuat ID baru hanya jika form sedang kosong.
+- Di bawah 960px sidebar menjadi menu geser (tombol **Menu** di topbar, tutup lewat backdrop atau Escape).
+
 ### Editor produk
 
 Form memuat ID, judul, kategori, OS, deskripsi, kompatibilitas/persyaratan, judul/deskripsi SEO opsional, harga jual/coret, rating, penjualan, versi, spesifikasi, URL beli, logo, gambar katalog, dan warna.
@@ -45,7 +54,7 @@ Upload gambar katalog menggunakan sesi admin ke bucket `product-images`, bukan f
 
 `app/adminn/order-editor.js` membuka `<dialog>` dengan seluruh produk. Susunan bisa diubah melalui drag desktop, panah, atau dropdown posisi. `moveItem` menjaga indeks valid. Simpan mengirim **semua produk** dengan `sortOrder` berurutan mulai nol melalui `saveProducts`; daftar yang disusun dipertahankan jika request gagal. Ref mencegah penyimpanan ganda serta penutupan saat proses simpan berlangsung. Posisi nomor 1 tampil paling awal pada katalog. Keterangan “halaman katalog” di dialog memakai 12 produk per halaman, berbeda dengan pagination daftar admin yang memakai 15.
 
-`lib/admin-scroll.mjs` dipakai saat memilih produk atau artikel untuk edit; ia melakukan `scrollIntoView({ block: "start" })`, dengan gerakan instan jika reduced motion aktif.
+`lib/admin-scroll.mjs` dipakai saat memilih artikel untuk edit (edit produk kini berpindah bagian lewat sidebar lalu scroll ke atas); ia melakukan `scrollIntoView({ block: "start" })`, dengan gerakan instan jika reduced motion aktif.
 
 ### Homepage dan footer
 
@@ -225,6 +234,7 @@ Semua test otomatis utama memakai `node:test`/`assert`; `npm test` menjalankan `
 | Bagian | File implementasi utama | Test yang dibaca/dirujuk |
 | --- | --- | --- |
 | Scroll editor admin | `lib/admin-scroll.mjs`, `app/adminn/page.js` | `tests/admin-scroll.test.mjs` |
+| Navigasi sidebar admin | `lib/admin-sections.mjs`, `app/adminn/page.js` | `tests/admin-sections.test.mjs` |
 | Toggle akun | `lib/account-feature.mjs`, `app/akun/page.js`, form dashboard | `tests/account-feature.test.mjs` |
 | Upload katalog | `lib/product-image-upload.mjs`, wrapper `.js`, dashboard | `tests/product-image-upload.test.mjs` |
 | Link Drive/mapping | `lib/product-downloads.mjs`, download editor/API | `tests/product-downloads.test.mjs`, `tests/product-downloads-rls.mjs` |

@@ -108,6 +108,7 @@ Snapshot **22 Oktober 2026**. Inventaris awal Git berisi **236 file**; tabel di 
 | --- | --- |
 | `lib/account-feature.mjs` | Fitur akun aktif hanya jika accountEnabled boolean true. |
 | `lib/admin-scroll.mjs` | Scroll editor dengan reduced-motion dan penanganan elemen hilang. |
+| `lib/admin-sections.mjs` | Daftar menu sidebar `/adminn` dan pemetaan hash URL ke bagian aktif. |
 | `lib/blog-api.js` | Adapter browser API admin Blog dengan token sesi/no-store. |
 | `lib/blog-data.mjs` | Loader terbit no-store, fallback schema views/tabel lama dan dependency injection. |
 | `lib/blog-pagination.mjs` | Page size 9, parsing/clamp query, rentang dan nomor pagination. |
@@ -160,6 +161,7 @@ Snapshot **22 Oktober 2026**. Inventaris awal Git berisi **236 file**; tabel di 
 | --- | --- |
 | `tests/account-feature.test.mjs` | Unit test node:test: Default tersembunyi dan boolean true saja untuk fitur akun. |
 | `tests/admin-scroll.test.mjs` | Unit test node:test: Scroll editor, reduced motion dan target hilang. |
+| `tests/admin-sections.test.mjs` | Unit test node:test: menu sidebar admin dan resolusi hash. |
 | `tests/blog-data.test.mjs` | Unit test node:test: Query ulang, fallback kolom Views dan tabel Blog belum ada. |
 | `tests/blog-pagination.test.mjs` | Unit test node:test: Sembilan per halaman, parsing/page URL, range dan elipsis. |
 | `tests/blog-product-links.test.mjs` | Unit test node:test: Pemetaan 30 artikel, ID live, produk hilang, guide terbit dan katalog gagal. |
